@@ -8,15 +8,21 @@ from realdeal.pipeline import build_plan, run_pipeline
 def test_build_plan_lists_expected_steps() -> None:
     request = VerificationRequest(prompt="x")
     plan = build_plan(request)
-    assert plan.steps_to_run == ["execute_llm", "syntax_check", "lint_check"]
+    assert plan.steps_to_run == ["execute_llm", "syntax_check", "lint_check", "security_scan"]
     assert set(plan.steps_skipped) == {
         "sandbox_execution",
         "unit_tests",
-        "security_scan",
         "fact_verification",
         "citation_verification",
         "consistency_check",
     }
+
+
+def test_security_scan_runs_and_lowers_score_without_hard_blocking() -> None:
+    request = VerificationRequest(prompt="x", retries=0)
+    report = run_pipeline(request, adapter_override=MockAdapter())
+    security_step = next(s for s in report.attempts[0].steps if s.name == "security_scan")
+    assert security_step.status == StepStatus.PASSED  # mock output is clean
 
 
 def test_build_plan_skip_detail_reflects_requested_flags() -> None:

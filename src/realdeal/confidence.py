@@ -20,11 +20,16 @@ _STEP_WEIGHTS: dict[str, float] = {
     "execute_llm": 1.0,
     "syntax_check": 2.0,
     "lint_check": 1.5,
+    "security_scan": 2.0,
 }
 
-# Fraction of a FAILED lint_check step's weight awarded when every reported
-# violation is warning-tier (no error-tier violations at all).
-_LINT_WARNING_ONLY_CREDIT = 0.5
+# Steps whose FAILED results carry {error_count, warning_count} data and
+# earn partial credit when every finding is warning-tier.
+_SEVERITY_SCORED_STEPS = frozenset({"lint_check", "security_scan"})
+
+# Fraction of a severity-scored step's weight awarded when every reported
+# finding is warning-tier (no error-tier findings at all).
+_WARNING_ONLY_CREDIT = 0.5
 
 
 def _weight_for(step: PipelineStepResult) -> float:
@@ -37,11 +42,11 @@ def _credit_for(step: PipelineStepResult) -> float:
         return weight
     if step.status != StepStatus.FAILED:
         return 0.0
-    if step.name == "lint_check":
+    if step.name in _SEVERITY_SCORED_STEPS:
         error_count = step.data.get("error_count", 0)
         warning_count = step.data.get("warning_count", 0)
         if error_count == 0 and warning_count:
-            return weight * _LINT_WARNING_ONLY_CREDIT
+            return weight * _WARNING_ONLY_CREDIT
     return 0.0
 
 

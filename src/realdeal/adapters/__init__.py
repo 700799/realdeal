@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from realdeal.adapters.base import LLMAdapter, LLMResponse
 from realdeal.adapters.mock import MockAdapter
+from realdeal.adapters.passthrough import PassthroughAdapter
 from realdeal.exceptions import UnknownAdapterError
 
 # Adapters recognized as aliases for the mock adapter in this milestone.
@@ -23,4 +24,4 @@ def get_adapter(llm: str) -> LLMAdapter:
     raise UnknownAdapterError(f"Unknown llm adapter: {llm!r}")
 
 
-__all__ = ["LLMAdapter", "LLMResponse", "MockAdapter", "get_adapter"]
+__all__ = ["LLMAdapter", "LLMResponse", "MockAdapter", "PassthroughAdapter", "get_adapter"]

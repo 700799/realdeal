@@ -42,7 +42,6 @@ def test_verify_report_records_skipped_stages_honestly() -> None:
     assert skipped_names == {
         "sandbox_execution",
         "unit_tests",
-        "security_scan",
         "fact_verification",
         "citation_verification",
         "consistency_check",

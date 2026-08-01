@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from realdeal.adapters import PassthroughAdapter
 from realdeal.models import VerificationReport, VerificationRequest
 from realdeal.pipeline import run_pipeline
 
@@ -35,4 +36,29 @@ def verify(
     return run_pipeline(request)
 
 
-__all__ = ["verify"]
+def verify_code(
+    code: str,
+    run_tests: bool = True,
+    verify_facts: bool = True,
+    verify_citations: bool = True,
+    label: str = "direct code verification",
+) -> VerificationReport:
+    """Verify code the caller already has - no LLM call involved.
+
+    Runs the same verification pipeline as :func:`verify` (syntax, lint,
+    security scan, confidence scoring) against ``code`` directly. There are
+    no ``llm`` or ``retries`` parameters: nothing generates new output, so
+    retrying identical input would be a no-op.
+    """
+    request = VerificationRequest(
+        prompt=label,
+        llm="direct",
+        run_tests=run_tests,
+        verify_facts=verify_facts,
+        verify_citations=verify_citations,
+        retries=0,
+    )
+    return run_pipeline(request, adapter_override=PassthroughAdapter(code))
+
+
+__all__ = ["verify", "verify_code"]

@@ -3,9 +3,9 @@
 Drives the state machine through Parse Request -> Build Verification Plan
 -> Execute LLM -> Validate Output -> Static Analysis -> Confidence Score
 -> Retry? -> Return Report, per REALDEAL_SPEC.md's Program Flow. Stages not
-yet implemented in this milestone (Sandbox Execution, Unit Tests, Security
-Scan, Fact/Citation/Consistency Verification) are recorded as explicit
-SKIPPED_NOT_IMPLEMENTED steps on every attempt rather than silently omitted.
+yet implemented (Sandbox Execution, Unit Tests, Fact/Citation/Consistency
+Verification) are recorded as explicit SKIPPED_NOT_IMPLEMENTED steps on
+every attempt rather than silently omitted.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from realdeal.models import (
     VerificationState,
 )
 from realdeal.state_machine import VerificationStateMachine
-from realdeal.validation import run_lint_check, run_syntax_check
+from realdeal.validation import run_lint_check, run_security_scan, run_syntax_check
 
 CONFIDENCE_THRESHOLD = 0.75
 
@@ -36,7 +36,6 @@ CONFIDENCE_THRESHOLD = 0.75
 _SKIPPED_STEPS: tuple[tuple[str, int], ...] = (
     ("sandbox_execution", 4),
     ("unit_tests", 4),
-    ("security_scan", 4),
     ("fact_verification", 6),
     ("citation_verification", 6),
     ("consistency_check", 6),
@@ -53,7 +52,7 @@ def build_plan(request: VerificationRequest) -> VerificationPlan:
     """Build Verification Plan stage: decide which steps run vs. are skipped."""
     return VerificationPlan(
         request=request,
-        steps_to_run=["execute_llm", "syntax_check", "lint_check"],
+        steps_to_run=["execute_llm", "syntax_check", "lint_check", "security_scan"],
         steps_skipped=[name for name, _ in _SKIPPED_STEPS],
     )
 
@@ -96,10 +95,11 @@ def run_pipeline(
 ) -> VerificationReport:
     """Execute the full realdeal verification pipeline for ``request``.
 
-    ``adapter_override`` is an internal dependency-injection seam used by
-    tests to exercise the pipeline against adapters not registered with
-    :func:`realdeal.adapters.get_adapter` (e.g. one that always returns
-    broken code); real callers never need to pass it.
+    ``adapter_override`` supplies an adapter instance directly, bypassing
+    :func:`realdeal.adapters.get_adapter`. It is a first-class extension
+    point: :func:`realdeal.api.verify_code` uses it to run the pipeline
+    over a ``PassthroughAdapter`` wrapping caller-supplied code, and tests
+    use it to inject adapters that return broken output.
     """
     pipeline_start = time.monotonic()
     state_machine = VerificationStateMachine()
@@ -131,6 +131,7 @@ def run_pipeline(
         if llm_response.succeeded:
             step_results.append(run_syntax_check(llm_response.text))
             step_results.append(run_lint_check(llm_response.text))
+            step_results.append(run_security_scan(llm_response.text))
 
         for name, milestone in _SKIPPED_STEPS:
             step_results.append(_skipped_step_result(name, milestone, request))

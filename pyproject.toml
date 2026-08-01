@@ -9,6 +9,7 @@ authors = [{ name = "realdeal contributors" }]
 dependencies = [
     "pydantic>=2.0,<3.0",
     "ruff>=0.6",
+    "bandit>=1.7",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -22,12 +23,14 @@ classifiers = [
 [project.urls]
 Homepage = "https://github.com/700799/realdeal"
 
+[project.scripts]
+realdeal = "realdeal.cli:main"
+
 [project.optional-dependencies]
 dev = [
     "mypy>=1.10",
     "pytest>=8.0",
     "pytest-cov>=5.0",
-    "bandit>=1.7",
 ]
 
 [build-system]

@@ -87,3 +87,33 @@ def test_skipped_steps_excluded_from_denominator() -> None:
 def test_unrecognized_step_name_uses_default_weight() -> None:
     steps = [_step("some_future_step", StepStatus.PASSED)]
     assert compute_confidence(steps) == 1.0
+
+
+def test_security_scan_warning_only_gets_partial_credit() -> None:
+    steps = [
+        _step("execute_llm", StepStatus.PASSED),
+        _step("syntax_check", StepStatus.PASSED),
+        _step(
+            "security_scan",
+            StepStatus.FAILED,
+            {"error_count": 0, "warning_count": 1},
+        ),
+    ]
+    total_weight = 1.0 + 2.0 + 2.0
+    earned = 1.0 + 2.0 + 2.0 * 0.5
+    assert compute_confidence(steps) == earned / total_weight
+
+
+def test_security_scan_error_tier_gets_zero_credit() -> None:
+    steps = [
+        _step("execute_llm", StepStatus.PASSED),
+        _step("syntax_check", StepStatus.PASSED),
+        _step(
+            "security_scan",
+            StepStatus.FAILED,
+            {"error_count": 1, "warning_count": 0},
+        ),
+    ]
+    total_weight = 1.0 + 2.0 + 2.0
+    earned = 1.0 + 2.0
+    assert compute_confidence(steps) == earned / total_weight
